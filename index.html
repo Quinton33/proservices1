@@ -1245,7 +1245,7 @@ var _pc = 'c290cGFa';
 function _checkCode(input){ try{ return atob(_pc).split('').reverse().join('').toLowerCase() === input.toLowerCase(); }catch(e){ return false; } }
 
 function applyPromo(){
-  var input = escHtml(document.getElementById('promoInput').value.trim()).slice(0,50);
+  var input = document.getElementById('promoInput').value.trim().slice(0,50);
   var msg = document.getElementById('promoMsg');
   msg.style.display = 'block';
   if(!input){ msg.textContent = 'Please enter a promo code.'; msg.className='promo-msg err'; return; }
