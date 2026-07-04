@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://images.unsplash.com; connect-src https://formspree.io https://www.paypal.com; frame-ancestors 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://images.unsplash.com; connect-src https://api.emailjs.com https://www.paypal.com; frame-ancestors 'none';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ProServices — Expert Digital Services</title>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -321,12 +321,18 @@ footer{padding:1.6rem 5%;border-top:1px solid var(--border);display:flex;align-i
     var i = 0;
     function tryNext(err){
       if(!err && typeof emailjs !== 'undefined'){
-        emailjs.init('zbehnASAx1WBlhva6');
-        window._emailjsReady = true;
+        try{
+          emailjs.init({ publicKey: 'zbehnASAx1WBlhva6' });
+          window._emailjsReady = true;
+          console.log('EmailJS ready');
+        } catch(e){
+          console.error('EmailJS init failed:', e);
+          window._emailjsReady = false;
+        }
         return;
       }
       if(i < cdns.length) loadScript(cdns[i++], tryNext);
-      else window._emailjsReady = false;
+      else { console.error('EmailJS SDK failed to load'); window._emailjsReady = false; }
     }
     tryNext(true);
   })();
@@ -1040,8 +1046,26 @@ function submitForm(){
   if(!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showToast('Please enter a valid email.'); return; }
   if(!msg)   { showToast('Please describe your project.'); return; }
 
-  if(window._emailjsReady === false || typeof emailjs === 'undefined'){
-    showToast('Email service unavailable — please use the email link below.', 5000);
+  // If SDK still loading (undefined = not resolved yet), wait up to 3s and retry
+  if(typeof emailjs === 'undefined' || window._emailjsReady === undefined){
+    btn.disabled = true; btn.textContent = 'Connecting...';
+    var waited = 0;
+    var waitInterval = setInterval(function(){
+      waited += 200;
+      if(typeof emailjs !== 'undefined' && window._emailjsReady === true){
+        clearInterval(waitInterval);
+        btn.disabled = false; btn.textContent = 'Send Message →';
+        submitForm();
+      } else if(waited >= 3000 || window._emailjsReady === false){
+        clearInterval(waitInterval);
+        btn.disabled = false; btn.textContent = 'Send Message →';
+        window.location.href = 'mailto:xenon32076@gmail.com?subject=Project Enquiry — ' + encodeURIComponent(service || 'General') + '&body=Name: ' + encodeURIComponent(name) + '%0AEmail: ' + encodeURIComponent(email) + '%0AMessage: ' + encodeURIComponent(msg);
+      }
+    }, 200);
+    return;
+  }
+
+  if(window._emailjsReady === false){
     window.location.href = 'mailto:xenon32076@gmail.com?subject=Project Enquiry — ' + encodeURIComponent(service || 'General') + '&body=Name: ' + encodeURIComponent(name) + '%0AEmail: ' + encodeURIComponent(email) + '%0AMessage: ' + encodeURIComponent(msg);
     return;
   }
