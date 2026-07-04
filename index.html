@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://images.unsplash.com; connect-src https://api.emailjs.com https://www.paypal.com; frame-ancestors 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://images.unsplash.com; connect-src https://api.emailjs.com https://www.paypal.com; frame-ancestors 'none';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ProServices — Expert Digital Services</title>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -195,6 +195,22 @@ footer{padding:1.6rem 5%;border-top:1px solid var(--border);display:flex;align-i
 .fcopy{color:var(--muted);font-size:.76rem}
 .flinks{display:flex;gap:1.2rem}.flinks a{color:var(--muted);font-size:.76rem;text-decoration:none;transition:color .2s}.flinks a:hover{color:var(--text)}
 
+/* PAYMENT CONFIRMATION MODAL */
+.conf-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:20000;display:none;align-items:center;justify-content:center;padding:1rem}
+.conf-overlay.open{display:flex}
+.conf-modal{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:2.5rem 2rem;max-width:480px;width:100%;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5);animation:confPop .4s cubic-bezier(.22,1,.36,1)}
+@keyframes confPop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.conf-icon{font-size:3.5rem;margin-bottom:1rem}
+.conf-title{font-size:1.6rem;font-weight:800;margin-bottom:.5rem;color:var(--text)}
+.conf-sub{color:var(--muted);font-size:.9rem;margin-bottom:1.5rem}
+.conf-details{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:1rem 1.25rem;text-align:left;margin-bottom:1.25rem;display:flex;flex-direction:column;gap:.6rem}
+.conf-row{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;font-size:.83rem}
+.conf-row span:first-child{color:var(--muted);flex-shrink:0}
+.conf-row span:last-child{font-weight:600;text-align:right}
+.conf-note{font-size:.75rem;color:var(--muted);margin-bottom:1.5rem;padding:.75rem;background:var(--surface2);border-radius:8px}
+.conf-close-btn{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;padding:.75rem 2rem;border-radius:10px;font-size:.9rem;font-weight:700;cursor:pointer;font-family:inherit;transition:all .2s}
+.conf-close-btn:hover{opacity:.9;transform:translateY(-1px)}
+
 /* CART */
 .cart-fab{position:relative;background:var(--surface2);border:1px solid var(--border);color:var(--text);width:40px;height:40px;border-radius:50%;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:.5rem}
 .cart-fab:hover{border-color:var(--accent);color:var(--accent)}
@@ -305,37 +321,31 @@ footer{padding:1.6rem 5%;border-top:1px solid var(--border);display:flex;align-i
 @media(max-width:580px){.proc-grid,.why-grid{grid-template-columns:1fr}.hero-stats{gap:1.25rem}}
 </style>
   <script>
-  // Load EmailJS SDK with fallback CDNs
-  (function(){
-    function loadScript(src, cb){
-      var s = document.createElement('script');
-      s.src = src; s.async = true;
-      s.onload = cb;
-      s.onerror = function(){ cb(true); };
-      document.head.appendChild(s);
+  // Inline minimal EmailJS sender — no CDN needed, no external scripts
+  window.emailjs = {
+    _key: '',
+    init: function(opts){
+      this._key = typeof opts === 'string' ? opts : (opts.publicKey || opts.user_id || '');
+    },
+    send: function(serviceId, templateId, params){
+      var self = this;
+      return fetch('https://api.emailjs.com/api/v1.0/email/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_id:   serviceId,
+          template_id:  templateId,
+          user_id:      self._key,
+          template_params: params
+        })
+      }).then(function(r){
+        if(!r.ok) return r.text().then(function(t){ throw new Error(t); });
+        return r.text();
+      });
     }
-    var cdns = [
-      'https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js',
-      'https://unpkg.com/@emailjs/browser@4/dist/email.min.js'
-    ];
-    var i = 0;
-    function tryNext(err){
-      if(!err && typeof emailjs !== 'undefined'){
-        try{
-          emailjs.init({ publicKey: 'zbehnASAx1WBlhva6' });
-          window._emailjsReady = true;
-          console.log('EmailJS ready');
-        } catch(e){
-          console.error('EmailJS init failed:', e);
-          window._emailjsReady = false;
-        }
-        return;
-      }
-      if(i < cdns.length) loadScript(cdns[i++], tryNext);
-      else { console.error('EmailJS SDK failed to load'); window._emailjsReady = false; }
-    }
-    tryNext(true);
-  })();
+  };
+  emailjs.init({ publicKey: 'zbehnASAx1WBlhva6' });
+  window._emailjsReady = true;
   </script>
 </head>
 <body>
@@ -360,6 +370,18 @@ footer{padding:1.6rem 5%;border-top:1px solid var(--border);display:flex;align-i
     <button class="cart-fab" id="cartFab" onclick="toggleCart()">🛒<span class="cart-badge" id="cartBadge" style="display:none">0</span></button>
   </div>
 </nav>
+
+<!-- PAYMENT CONFIRMATION MODAL -->
+<div class="conf-overlay" id="confOverlay">
+  <div class="conf-modal">
+    <div class="conf-icon">✅</div>
+    <h2 class="conf-title">Payment Successful!</h2>
+    <p class="conf-sub">Thank you for your order. I'll start working on it within 24 hours.</p>
+    <div class="conf-details" id="confDetails"></div>
+    <div class="conf-note">📧 A confirmation has been sent to your email. Check your inbox (and spam folder).</div>
+    <button class="conf-close-btn" onclick="closeConfirmation()">Back to Services</button>
+  </div>
+</div>
 
 <!-- CART SIDEBAR -->
 <div class="cart-overlay" id="cartOverlay" onclick="toggleCart()"></div>
@@ -757,10 +779,21 @@ function rndDate(){
   d.setDate(d.getDate() - Math.floor(Math.random()*120));
   return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 }
-function buildPPUrl(amt){
+function buildPPUrl(amt, itemName){
   if(!ppEmail_val) return '#';
-  return 'https://www.paypal.com/cgi-bin/webscr?cmd=_xclick&business=' + encodeURIComponent(ppEmail_val) + '&amount=' + amt + '&currency_code=' + cur + '&item_name=ProServices+Order';
+  var base = window.location.href.split('?')[0].split('#')[0];
+  var returnUrl = base + '?order=paid&item=' + encodeURIComponent(itemName||'ProServices Order') + '&amt=' + amt + '&cur=' + cur;
+  return 'https://www.paypal.com/cgi-bin/webscr?cmd=_xclick'
+    + '&business=' + encodeURIComponent(ppEmail_val)
+    + '&amount=' + amt
+    + '&currency_code=' + cur
+    + '&item_name=' + encodeURIComponent(itemName||'ProServices Order')
+    + '&return=' + encodeURIComponent(returnUrl)
+    + '&cancel_return=' + encodeURIComponent(base)
+    + '&rm=2';
 }
+
+
 
 // =============================================
 //  PAYPAL (email is hardcoded above; no longer editable by visitors)
@@ -803,7 +836,7 @@ function pickTier(id, idx){
   card.querySelector('.pay-lbl').innerHTML = 'Selected: <b>' + tier.l + '</b>';
   card.querySelector('.pay-amt').textContent = syms[cur] + price;
   var ppb = card.querySelector('.pp-btn-pay');
-  ppb.href = buildPPUrl(price);
+  ppb.href = buildPPUrl(price, svc.title + ' — ' + tier.l);
   ppb.querySelector('.ptxt').textContent = syms[cur] + price + ' (' + tier.l + ')';
 }
 
@@ -903,7 +936,7 @@ function render(){
       + '<div class="pay-wrap"><div class="pay-info"><div class="pay-lbl">Selected: <b>'+tier.l+'</b></div><div class="pay-amt">'+syms[cur]+price+'</div></div>'
       + '<div class="pay-btns">'
       + '<button class="add-cart-btn" id="cartbtn-'+svc.id+'" onclick="addToCart(\''+svc.id+'\')">🛒 Add to Cart</button>'
-      + '<a class="pp-btn-pay" href="'+buildPPUrl(price)+'" target="_blank" rel="noopener noreferrer" onclick="guardPP(event,\''+svc.id+'\')"><span>&#x1F185;</span>&nbsp;Pay via PayPal &mdash; <span class="ptxt">'+syms[cur]+price+' ('+tier.l+')</span></a>'
+      + '<a class="pp-btn-pay" href="'+buildPPUrl(price, svc.title+' — '+tier.l)+'" target="_blank" rel="noopener noreferrer" onclick="guardPP(event,\''+svc.id+'\')"><span>&#x1F185;</span>&nbsp;Pay via PayPal &mdash; <span class="ptxt">'+syms[cur]+price+' ('+tier.l+')</span></a>'
       + '<button class="cr-btn-pay" onclick="openCr(\''+svc.id+'\')">&#x20BF; Pay with Crypto &mdash; BTC / ETH / USDT</button>'
       + '</div><div class="pp-warn'+(ppEmail_val?'':' show')+'">&#x26A0; Enter your PayPal email at the top first</div></div>'
       + '<div class="rev-wrap"><div class="rev-hdr"><div class="rev-title">Customer Reviews</div><div class="rev-score"><span class="stars-gold">'+starsHTML(Math.round(actualAvg))+'</span><span class="score-num">'+actualAvg+'</span><span class="rev-cnt">('+meta.totalCount+' reviews)</span></div></div>'
@@ -1237,6 +1270,49 @@ function sendChat(presetText){
 
 
 // =============================================
+//  PAYMENT CONFIRMATION (PayPal return URL handler)
+// =============================================
+function closeConfirmation(){
+  document.getElementById('confOverlay').classList.remove('open');
+  // Clean URL
+  window.history.replaceState({}, document.title, window.location.pathname);
+}
+
+function checkPaymentReturn(){
+  var params = new URLSearchParams(window.location.search);
+  if(params.get('order') !== 'paid') return;
+
+  var item  = params.get('item')  || 'ProServices Order';
+  var amt   = params.get('amt')   || '—';
+  var cur2  = params.get('cur')   || 'USD';
+  var txId  = params.get('tx')    || 'Provided by PayPal email';
+  var sym2  = cur2 === 'GBP' ? '£' : '$';
+  var date  = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+
+  // Show modal
+  document.getElementById('confDetails').innerHTML =
+    row('📦 Order',   item) +
+    row('💰 Amount',  sym2 + amt + ' ' + cur2) +
+    row('📅 Date',    date) +
+    row('🔖 Tx ID',   txId);
+  document.getElementById('confOverlay').classList.add('open');
+
+  // Email YOU the order details via EmailJS
+  if(window._emailjsReady && typeof emailjs !== 'undefined'){
+    emailjs.send('service_k99pbrd', 'template_ztvf1jc', {
+      name:    'PayPal Order Notification',
+      email:   ppEmail_val,
+      service: item,
+      message: 'New payment received!\n\nOrder: ' + item + '\nAmount: ' + sym2 + amt + ' ' + cur2 + '\nDate: ' + date + '\nTx ID: ' + txId
+    }).catch(function(e){ console.warn('Order notification email failed:', e); });
+  }
+}
+
+function row(label, value){
+  return '<div class="conf-row"><span>'+label+'</span><span>'+value+'</span></div>';
+}
+
+// =============================================
 //  PROMO CODE (obfuscated — not stored as plain text)
 // =============================================
 var promoApplied = false;
@@ -1382,14 +1458,19 @@ function renderCartBody(){
 function cartCheckoutPayPal(){
   if(!cart.length) return;
   var desc = cart.map(function(c){ return c.title+' ('+c.tierLabel+')'; }).join(', ');
-  if(promoApplied) desc += ' [PROMO: 10% off]';
+  if(promoApplied) desc += ' [10% promo]';
   var total = cartFinalTotal();
+  var base = window.location.href.split('?')[0].split('#')[0];
+  var returnUrl = base + '?order=paid&item=' + encodeURIComponent(desc) + '&amt=' + total + '&cur=' + cur;
   var url = 'https://www.paypal.com/cgi-bin/webscr?cmd=_xclick'
     + '&business=' + encodeURIComponent(ppEmail_val)
-    + '&item_name=' + encodeURIComponent('ProServices Order: ' + desc)
+    + '&item_name=' + encodeURIComponent('ProServices: ' + desc)
     + '&amount=' + Math.abs(Math.round(Number(total)))
     + '&currency_code=' + (['USD','GBP'].includes(cur) ? cur : 'USD')
-    + '&no_shipping=1';
+    + '&no_shipping=1'
+    + '&return=' + encodeURIComponent(returnUrl)
+    + '&cancel_return=' + encodeURIComponent(base)
+    + '&rm=2';
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
@@ -1424,6 +1505,7 @@ document.addEventListener('DOMContentLoaded', function(){
   renderFilters();
   render();
   updateHeroRating();
+  checkPaymentReturn();
 });
 </script>
 </body>
